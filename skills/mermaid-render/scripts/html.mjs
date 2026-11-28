@@ -58,10 +58,45 @@ function tryRun(cmd, args) {
   }
 }
 
+function output(cmd, args) {
+  try {
+    return execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return "";
+  }
+}
+
+function ancestryTty(pid = process.pid) {
+  while (pid > 1) {
+    const [tty, ppid] = output("ps", ["-o", "tty=,ppid=", "-p", String(pid)]).trim().split(/\s+/);
+    if (tty && tty !== "??") return tty;
+    pid = Number(ppid);
+  }
+  return "";
+}
+
+export function workspaceRefForTty(tree, tty) {
+  if (!tty) return "";
+  const workspaces = tree.windows?.flatMap((w) => w.workspaces ?? []) ?? [];
+  const match = workspaces.find((ws) =>
+    ws.panes?.some((p) => p.surfaces?.some((s) => s.tty === tty)),
+  );
+  return match?.ref ?? "";
+}
+
+function currentWorkspaceRef() {
+  try {
+    return workspaceRefForTty(JSON.parse(output("cmux", ["tree", "--all", "--json"])), ancestryTty());
+  } catch {
+    return "";
+  }
+}
+
 function open(file) {
   if (process.env.MERMAID_VIEW_NO_OPEN === "1") return;
   const url = pathToFileURL(file).href;
-  if (process.env.CMUX_WORKSPACE_ID && tryRun("cmux", ["browser", "open", url, "--focus", "false"])) {
+  const workspace = currentWorkspaceRef();
+  if (workspace && tryRun("cmux", ["browser", "open-split", url, "--workspace", workspace, "--focus", "false"])) {
     log("opened in a cmux browser pane");
     return;
   }

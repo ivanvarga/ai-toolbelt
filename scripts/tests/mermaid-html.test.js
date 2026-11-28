@@ -63,3 +63,20 @@ test('mermaid-html', async (t) => {
     assert.equal(embeddedSource(html), 'flowchart TD\n  A["</script><b>x</b>"] --> B');
   });
 });
+
+test('workspaceRefForTty finds the workspace owning the terminal tty', async () => {
+  const { workspaceRefForTty } = await import(HTML);
+  const tree = {
+    windows: [
+      {
+        workspaces: [
+          { ref: 'workspace:1', panes: [{ surfaces: [{ tty: 'ttys001' }] }] },
+          { ref: 'workspace:2', panes: [{ surfaces: [{ tty: null }, { tty: 'ttys002' }] }] },
+        ],
+      },
+    ],
+  };
+  assert.equal(workspaceRefForTty(tree, 'ttys002'), 'workspace:2');
+  assert.equal(workspaceRefForTty(tree, 'ttys009'), '');
+  assert.equal(workspaceRefForTty(tree, ''), '');
+});

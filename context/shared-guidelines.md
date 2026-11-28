@@ -87,6 +87,7 @@ A denial, failed tool, or refusal is a problem to solve, not a reason to hand th
 
 Use what the environment offers, unprompted, without ever blocking the task. Applies to every agent, subagents included.
 - Detect once: cmux is present iff `$CMUX_WORKSPACE_ID` is set and `command -v cmux` succeeds. Otherwise do nothing, silently. End every cmux call with `|| true`.
+- `$CMUX_WORKSPACE_ID` can be stale. The orchestrator resolves the real workspace ref once from this session's terminal tty (the `workspace` in `cmux tree --all --json` whose surface `tty` matches `ps -o tty=` of the session's ancestry) and puts the literal ref in every subagent brief. Subagents never fall back to `$CMUX_WORKSPACE_ID` to place panes; pass `--workspace <ref>`. An empty ref means use `open`.
 - Progress: on start and finish run `cmux set-status tb-<role> "<short state>"` (own key per role; never touch `claude_code`, `program_status` or the user's `cmux todo`) and `cmux log --source <role> "<one line>"`; clear your status on finish. One line each, no secrets.
 - Hand-off: write the full detail to the handoff file named in the brief; return at most 5 lines: verdict, path, decision or blocker needed (or `none`).
 - Events: append one line per event to `events.log` beside the handoff file: `<role> <start|milestone|blocked|done> <few words>`, no secrets. Use the same wording for `cmux log`. The orchestrator does not tail it; a human or watcher can.
