@@ -120,7 +120,7 @@ function upload(filePath, repo) {
     process.exit(1);
   }
 
-  process.stdout.write(href);
+  process.stdout.write(href.startsWith('/') ? `https://github.com${href}` : href);
 }
 
 switch (action) {

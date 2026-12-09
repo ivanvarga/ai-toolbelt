@@ -1,7 +1,7 @@
 {
   "name": "tb",
   "description": "Personal dev toolkit -- skills, credentials, and tools for Claude Code",
-  "version": "1.10.7",
+  "version": "1.10.8",
   "author": {
     "name": "Ivan Varga"
   },
