@@ -56,6 +56,9 @@ One flowchart type covers dependency graphs and logical-flow diagrams.
 - `shape`: `action` (rounded) | `decision` (diamond). Default `action`.
 - node `category`: `new` (green) | `modified` (blue) | `deleted` (red) | `neutral` (default) → `classDef`.
 - `groups` optional → `subgraph` panes.
+- node `badges` optional → short text tags shown under the label (e.g. `["[DB write]", "[calls out]"]`). Text, so meaning never depends on colour.
+- node `emphasis: "strong"` optional → thick border (`style <id> stroke-width:5px`).
+- node `symbols` optional → ignored by the renderer; `tb:review-walkthrough` `facts.mjs --annotate-flow` reads them (`<path>#<function>` or `<path>`) to fill `badges` and `emphasis`.
 
 ## class
 

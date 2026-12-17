@@ -84,7 +84,7 @@ export function workspaceRefForTty(tree, tty) {
   return match?.ref ?? "";
 }
 
-function currentWorkspaceRef() {
+export function currentWorkspaceRef() {
   try {
     return workspaceRefForTty(JSON.parse(output("cmux", ["tree", "--all", "--json"])), ancestryTty());
   } catch {
@@ -96,8 +96,9 @@ function open(file) {
   if (process.env.MERMAID_VIEW_NO_OPEN === "1") return;
   const url = pathToFileURL(file).href;
   const workspace = currentWorkspaceRef();
-  if (workspace && tryRun("cmux", ["browser", "open-split", url, "--workspace", workspace, "--focus", "false"])) {
-    log("opened in a cmux browser pane");
+  const opened = workspace ? output("cmux", ["browser", "open-split", url, "--workspace", workspace, "--focus", "false"]).trim() : "";
+  if (opened) {
+    log(`opened in a cmux browser pane: ${opened}`);
     return;
   }
   if (process.platform === "darwin" && tryRun("open", [file])) {

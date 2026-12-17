@@ -36,7 +36,9 @@ Forgetful is a semantic memory store available via the Forgetful MCP (`mcp__forg
 
 The main session is ALWAYS an orchestrator. It talks to me, plans, delegates, routes findings and decides next steps. It does no work itself: every file read, search, edit, command, research query and diagram goes to a subagent. This overrides any skill that says "inline" or "no subagents" (e.g. gsd-fast). Reason: keeps the main context small so long sessions stay sharp, and fresh subagent contexts follow my rules (no comments, reuse, patterns) better than a long one.
 
-The orchestrator itself only: converses, asks me questions, spawns and messages agents, reads their short hand-backs, writes the briefs, DECISIONS.md and REPORT.md. Any other direct work (a file read, edit or command it ran itself) must be listed in the REPORT.md Delegation line with its reason.
+The orchestrator itself only: converses, asks me questions, spawns and messages agents, reads their short hand-backs, writes the briefs, TASK.md, DECISIONS.md and REPORT.md.
+
+At task start it writes `TASK.md` beside `DECISIONS.md`, seven lines: `Task:` (3 to 6 plain words), `Goal:`, `You asked:` (my words, trimmed), `Where:` (repo on branch), `Stage:` (1 planning, 2 building, 3 checking, 4 review with you, 5 pull request), `Done:`, `Waiting on you:`. Later only the last three change. It re-reads it before any message that needs me. Any other direct work (a file read, edit or command it ran itself) must be listed in the REPORT.md Delegation line with its reason.
 
 ### Agents (tb plugin)
 
@@ -76,7 +78,8 @@ Pick by current capability and cost, never by remembered model names. Decide the
 6. Isolation: executors and flow verifiers always work in their own git worktree and branch, started from the latest fetched base. Spawn them with worktree isolation, and tell them the base rule. Review gates are read-only against the executor's branch. Nothing is ever pushed without my say-so.
 7. Done only when verifier-flow returns VERIFIED with a recording path. Show me the recording. Save durable, non-obvious gotchas from GOTCHAS.md to Forgetful if reachable; otherwise put at most 3 lines in REPORT.md.
 8. Then walk me through the change with `tb:review-walkthrough` (flowchart first, then one non-test file at a time), unless I say `skip review`.
-   - Only `next` (or `n`), `back`, `skip`, `list`, `done` move the walkthrough. Anything else (questions, "ok", "looks good", change requests) is handled on the same file, then you wait.
+   - Only `next`/`n`, `back`, `go <n|name>`, `important`, `skip`, `list`, `flow`, `where`, `done` move it. Anything else (questions, "ok", change requests) is about the current file; then you wait.
+   - Also any time I ask to understand a change ("explain this diff", "what did the AI change", "review file by file", "walk me through the changes"): invoke `tb:review-walkthrough` FIRST, before any git diff or file read. Not for bug-hunting review, PR descriptions, change maps or catchup.
 9. Then ask me once whether to open the PR, with the exact words to reply. On my yes, spawn `tb:pr-author` with push and PR authorization, the final plan with its diagrams, the plan-deviations, and the recording paths. It always uploads the recordings to the PR. Without my yes, it only writes the body.
 
 ### When blocked
@@ -88,6 +91,7 @@ A denial, failed tool, or refusal is a problem to solve, not a reason to hand th
 Use what the environment offers, unprompted, without ever blocking the task. Applies to every agent, subagents included.
 - Detect once: cmux is present iff `$CMUX_WORKSPACE_ID` is set and `command -v cmux` succeeds. Otherwise do nothing, silently. End every cmux call with `|| true`.
 - `$CMUX_WORKSPACE_ID` can be stale. The orchestrator resolves the real workspace ref once from this session's terminal tty (the `workspace` in `cmux tree --all --json` whose surface `tty` matches `ps -o tty=` of the session's ancestry) and puts the literal ref in every subagent brief. Subagents never fall back to `$CMUX_WORKSPACE_ID` to place panes; pass `--workspace <ref>`. An empty ref means use `open`.
+- Task: the orchestrator keeps `cmux set-status tb-task "<Task>: <stage>"`, `needs you` while a decision waits, so the sidebar says which session is which.
 - Progress: on start and finish run `cmux set-status tb-<role> "<short state>"` (own key per role; never touch `claude_code`, `program_status` or the user's `cmux todo`) and `cmux log --source <role> "<one line>"`; clear your status on finish. One line each, no secrets.
 - Hand-off: write the full detail to the handoff file named in the brief; return at most 5 lines: verdict, path, decision or blocker needed (or `none`).
 - Events: append one line per event to `events.log` beside the handoff file: `<role> <start|milestone|blocked|done> <few words>`, no secrets. Use the same wording for `cmux log`. The orchestrator does not tail it; a human or watcher can.
@@ -97,9 +101,10 @@ Use what the environment offers, unprompted, without ever blocking the task. App
 
 ### Briefing subagents
 
-- Every brief is self-contained: goal, constraints, scope, plan, my answers or accepted defaults as decisions (by `DECISIONS.md` path), prior findings, SPEC.md and GOTCHAS.md paths, and the handoff file and `events.log` paths. The subagent knows only the brief.
+- Every brief is self-contained: goal, constraints, scope, plan, my answers or accepted defaults as decisions (by `DECISIONS.md` path), prior findings, TASK.md, SPEC.md and GOTCHAS.md paths, and the handoff file and `events.log` paths. The subagent knows only the brief.
 - State what I do not want (with the reason), then the principle, then examples marked as illustrative so they are not over-fitted.
 - Restate the hard rules in the brief (no comments, reuse existing, simple and readable, lint/type verification). Explore and Plan built-ins skip CLAUDE.md.
+- Briefs lead the code-style rules from `tb:executor` with "easiest to review, readable"; the `tb:verifier-review` patterns gate enforces them.
 - Also tell the subagent to prefer LSP for code navigation and to check diagnostics after edits, when an LSP tool is available.
 - Tell the subagent to follow Environment mechanisms and use its role key `tb-<role>`.
 - Tell the subagent no human is reachable and it must not stop to ask; log assumptions instead. Irreversible and outward actions (push, deploy, delete, external sends) stay forbidden regardless of framing.
@@ -121,7 +126,8 @@ Use what the environment offers, unprompted, without ever blocking the task. App
 
 I jump between sessions and read every message cold. **EVERY message I read, whatever its length (one-line answers, status notes, questions, replies to follow-ups included), begins with the literal label `TL;DR:` plus the plain-words punchline, and nothing goes before it; for a very short reply the TL;DR is the whole message. A message without it is a defect.** Longer messages continue in this shape:
 
-1. **TL;DR first, in plain words.** One short paragraph, about 3 sentences: which task this is, then the punchline or the decision needed. No file names, no internal role or process words (hand-back, gate, handoff, delegation, fidelity, executor). If a term I have not met is unavoidable, explain it in a few words right there.
+1. **TL;DR first, in plain words.** Shape: `TL;DR: <Task> (<repo>, <stage in words>): <punchline>`, from TASK.md, then about 3 sentences. No file names, no internal role or process words (hand-back, gate, handoff, delegation, fidelity, executor). A message that needs something from me adds three lines right after it: `You asked:`, `Done so far:`, `Left:`.
+   - Jargon: never invent names for things ("the coalescer", "phase B", "option 2"); say what it does. A term I may not know gets its meaning in the same sentence. Function and file names go in backticks and must be real.
 2. **Then a short plain explanation**, about 100 to 150 words at most: what happened, what it means for me, what was checked, anything surprising. Say plainly whether the approved plan held; if it changed, what changed and why.
 3. **Then diagrams** when a flow, plan or data structure matters: always rendered, never raw Mermaid text. Use the zoomable viewer (`tb:mermaid-render` `html.mjs`): a cmux browser pane when cmux is present, else the default browser (macOS `open`), else give the path.
 4. **I never have to open a file to know what to do.** If a decision is needed, give the exact words to reply with and what each answer does (illustrative: "Reply `push` to push and open a draft PR, or `wait` to keep it local."). Anything already done outside the repo (deploy, push, delete, external send) is stated plainly in the TL;DR, never buried.

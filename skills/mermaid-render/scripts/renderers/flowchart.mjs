@@ -1,4 +1,4 @@
-import { FLOWCHART_INIT, SUBGRAPH_STYLE, classDefLines, escapeLabel, fence, linksComment } from "../lib/style.mjs";
+import { EMPHASIS, FLOWCHART_INIT, SUBGRAPH_STYLE, classDefLines, escapeLabel, fence, linksComment } from "../lib/style.mjs";
 import { flowchartLink } from "../lib/links.mjs";
 
 export function renderFlowchart(model) {
@@ -10,7 +10,8 @@ export function renderFlowchart(model) {
   const lines = [FLOWCHART_INIT, `flowchart ${dir}`];
 
   const nodeText = (n) => {
-    const label = n.url ? `<u>${escapeLabel(n.label)}</u>` : escapeLabel(n.label);
+    const text = n.url ? `<u>${escapeLabel(n.label)}</u>` : escapeLabel(n.label);
+    const label = n.badges?.length ? `${text}<br/>${escapeLabel(n.badges.join(" "))}` : text;
     return n.shape === "decision" ? `${n.id}{"${label}"}` : `${n.id}("${label}")`;
   };
 
@@ -44,6 +45,7 @@ export function renderFlowchart(model) {
     (byCat[cat] ||= []).push(n.id);
   }
   for (const [cat, ids] of Object.entries(byCat)) lines.push(`    class ${ids.join(",")} ${cat}`);
+  for (const n of nodes) if (n.emphasis === "strong") lines.push(`    style ${n.id} ${EMPHASIS}`);
 
   if (groups.length) {
     lines.push("");

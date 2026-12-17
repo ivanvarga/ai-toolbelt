@@ -39,4 +39,17 @@ test('mermaid-flowchart', async (t) => {
     assert.match(out, /click a "http:\/\/x\/a" _blank/);
     assert.match(out, /<!-- LINKS: \{"a":"http:\/\/x\/a"\} -->/);
   });
+  await t.test('badges go under the label and emphasis thickens the border', () => {
+    const marked = renderFlowchart({
+      type: 'flowchart',
+      nodes: [
+        { id: 'c', label: 'Cancel the order', badges: ['[DB write]', '[calls out]'], emphasis: 'strong' },
+        { id: 'd', label: 'plain' },
+      ],
+      links: [],
+    });
+    assert.match(marked, /c\("Cancel the order<br\/>\[DB write\] \[calls out\]"\)/);
+    assert.match(marked, /style c stroke-width:5px/);
+    assert.doesNotMatch(marked, /style d /);
+  });
 });

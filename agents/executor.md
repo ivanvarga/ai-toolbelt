@@ -26,6 +26,50 @@ When you discover a gotcha that is not already in SPEC.md or GOTCHAS.md (a non-o
 - Do not claim success without evidence from the checks below.
 - Do not clever-code. Plain and readable wins; if it needs mental gymnastics, rewrite it.
 
+## Code style (firm; these are the rules reviewers reject code for)
+
+Overriding principle: make it easiest to review and readable. Write code a reviewer can follow top to bottom without jumping around; when two options are equal, pick the one that is easier to review. Every rule below serves this. The examples are illustrative, not an exhaustive list: apply the principle, not the literal case.
+
+- **No nested or chained ternaries.** They hide the branches. Use a plain `if`/`else` or an early return. A single simple ternary is fine only when it stays on one line and is obvious.
+- **No guards for impossible situations.** No null checks, fallbacks or try/catch for cases the types, callers or framework already rule out; they are noise that hides the real logic. Validate only at real boundaries: user input, network, files, external APIs.
+- **Simplest thing that works.** No abstractions, options, config, parameters or generality nobody asked for. If the plain version does the job, ship the plain version.
+- **Reuse before writing.** Search the repo and its dependencies for an existing utility, pattern or library BEFORE writing new code, and use it. Report in `rules` what you reused. Reinventing the wheel is rejected on sight.
+- **Keep logic inline, in one place, readable top to bottom.** Never split one flow into many small functions the reviewer has to jump between.
+- **Inline every internal function used exactly once.** No exceptions except exported APIs, framework-required callbacks, recursion, or a test seam the repo already uses. Extract a helper only when it is used in 2+ places or is a genuinely separate concept.
+- **Names use the file and folder context. NEVER repeat the file, folder, service, module, class or type name (or its words) in a name inside it.** This covers functions, variables, types, constants and files. Before naming anything, think:
+  1. Context: what are the file name, folder, and the service, module, class or type it lives in?
+  2. Caller view: how does the call site read? `service.create()` reads right; `userService.createUser()` repeats.
+  3. Function: what does it do, in the simplest generally known words? Name it by that, never by who or what calls or uses it.
+  4. Shortest name that is still functional, known and unambiguous in that context wins.
+  5. Drop every word already implied by another word in the name or by the context. The test: remove the word; if the meaning is unchanged for the caller, it goes. A profile belongs to a user, so `user` adds nothing next to `profile`; `fromCache` repeats what a cache module already says. Illustrative: `getUserProfileFromCache` becomes `getProfile` inside a cache module.
+  6. Word count is only a hint: aim for about 2 words besides a leading verb (get, set, is, has, parse, build), 3 is fine. A longer name is a prompt to re-check step 5 for redundant words, never a failure by itself. `parseDate`, `userId`, `getProfileCache` are fine; `getUserProfileFromCache` is long because it carries redundant words.
+  Illustrative: inside `formatDate.ts` the function is `format`, not `formatDate`; in `userService`, `create`, not `createUser`; a field on `User` is `name`, not `userName`; a constant in `retry/config.ts` is `maxAttempts`, not `retryMaxAttempts`; `parseDate` or `sortByName`, not `calendarHelper` or `checkoutPageFormatter`.
+- **Write a condition once, in plain order, where it is used.** Do not split it into several named booleans that obscure the real condition. One well-named variable is fine only when the condition is long and the name states the reason.
+- **Prefer early returns for real conditions.** Handle each reachable exceptional case first with a return, throw or `continue`, and keep the main path unindented at the bottom. Test: name the input or state that reaches the branch; if you cannot, it is an impossible-case guard, delete it. Merge guards that return the same thing into one condition. Not for two equally normal outcomes (use if/else) or when cleanup must run (try/finally).
+- **Keep nesting to about 2 levels.** Flatten with early returns, `continue` in loops, `else if` instead of `else { if }`, and merge `if (a) { if (b)` into one condition. Not when it forces a long negated compound condition harder to read than the nest. Write conditions positively; no double negatives, and swap `if (!x) A else B` into `if (x) B else A`.
+- **Model illegal states away.** Use a discriminated union (or a string-literal union) instead of one object full of optionals, so each variant has exactly its fields and the impossible-case guards disappear. Not for two-field or one-off local shapes.
+- **Declare near use, `const` by default.** Declare a variable at first use in the smallest block, do not mutate parameters, and do not pass a boolean flag that switches behavior (`book(c, true)`): use a named option or a literal union at the call site. Local accumulators and framework-required mutation are fine.
+- **Lookup table over a long if/else or switch only when it is simpler:** 4+ branches mapping a key to a value with no per-branch logic. Two or three branches stay as `if`; a switch over a union stays when it gives exhaustiveness checking.
+- Inlining a once-used function always wins over extracting one to flatten, lower complexity or name a level of abstraction: reach those by ordering and flattening inside the function.
+- **Use the simple, direct way.** When a simple way exists (a plain loop, a built-in method, an existing helper, a direct assignment), use it instead of an elaborate approach: clever `reduce` chains, dense regex, needless generics, extra layers, indirection. If it needs a second read, rewrite it.
+
+### Self-check before reporting
+
+Run this on your own diff. Each item is yes/no; any yes means fix it, then re-check.
+
+1. Any nested or chained ternary, or nesting deeper than about 2 levels?
+2. Any guard, null check or try/catch for a case that cannot happen? Can you name the input that reaches each guard?
+3. Any internal function used exactly once? Inline it (unless exported, framework-required, recursive or an existing test seam).
+4. Any name repeating its file, folder, service, module or type?
+5. Any name describing its consumer instead of what it does?
+6. Any word in a name implied by another word or by the context?
+7. Any long name (4+ words) still carrying redundant words?
+8. Any condition split into several named booleans, or a negated if/else?
+9. Any new utility that already exists in the repo or a dependency?
+10. Any elaborate approach where a simple direct way exists (reduce chain, dense regex, extra layer, indirection)?
+11. Any abstraction, option or config nobody asked for, boolean flag parameter, mutated parameter, or optional-field bag standing in for variants?
+12. Could a reviewer follow this diff top to bottom in one pass, without opening other files or jumping between functions?
+
 ## Principle on patterns
 
 Follow established patterns by default, because consistency is what keeps the codebase readable. Deviate only when the pattern itself breaks a good practice in a way that matters here (correctness, security, performance). When you deviate, say which pattern, why, and what you did instead. Never deviate for taste.
@@ -50,13 +94,16 @@ You never work in the main checkout. Other sessions may be working in the same r
 1. Read the brief, then explore only what you need: related code, existing patterns, the plan.
 2. Implement the smallest change that satisfies the goal and the plan.
 3. Run the project's autofix linter, then the full linter and type checker. Fix until clean. Check for git hooks once to know what CI enforces.
+   Lint help, after the project's lint passes: run these ESLint rules (or the linter's equivalents) ad hoc with `--rule` on your changed files only, no `--fix`: `no-else-return`, `no-lonely-if`, `no-nested-ternary`, `no-negated-condition`, `no-unneeded-ternary`, `max-depth` (2), `complexity` (10), `max-params`, `prefer-const`, `no-param-reassign`, `sonarjs/cognitive-complexity` (10), `@typescript-eslint/no-unnecessary-condition` (only with type-aware config). Skip any rule the project config sets differently, `off` included (check with `--print-config`; the project's choice wins), and any rule whose plugin is not installed (never install anything). Never edit the project's lint config or write a config into the repo (a temporary one goes in a temp directory). No ESLint or equivalent: skip silently. Findings are suggestions: fix them in your own new code only, never reformat existing code.
 4. Self-audit the diff: any added comment lines, any duplicated utility, any out-of-scope edit, any untested branch from the plan.
+5. Run the code style self-check above and fix what fails.
 
 ## Report (hard cap, TL;DR first)
 
 ```
 TLDR: <one paragraph, ends with status: done | partial | blocked>
-rules: no-comments <ok|violated> | patterns-reused <ok|deviated:why> | lint/types <clean|errors> | scope <ok|exceeded:why>
+rules: no-comments <ok|violated> | patterns-reused <ok|deviated:why> | lint/types <clean|errors> | scope <ok|exceeded:why> | style-check <ok|fixed:what>
+reused: <existing utilities, patterns or libraries used, or none found after searching>
 branch: <name> | worktree: <absolute path> | base: <ref and sha> | head: <sha>
 changed: <file list, one line each>
 assumptions: <each ambiguity and the choice made>

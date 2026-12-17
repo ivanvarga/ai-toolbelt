@@ -1,0 +1,84 @@
+{
+  "levels": ["skim", "normal", "look-closely"],
+  "skip": {
+    "tests": [
+      "\\.(test|spec)\\.[^/]+$",
+      "_test\\.[^/]+$",
+      "(^|/)test_[^/]+\\.py$",
+      "Tests?\\.(swift|kt|java)$",
+      "(^|/)(__tests__|__mocks__|test|tests|e2e|spec)/"
+    ],
+    "other": [
+      "\\.lock$",
+      "(^|/)(package-lock\\.json|pnpm-lock\\.yaml|Podfile\\.lock)$",
+      "(^|/)(vendor|dist|build)/",
+      "\\.min\\.[^/]+$",
+      "(__generated__|\\.generated\\.)"
+    ]
+  },
+  "code": {
+    "parsed": [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"],
+    "approximate": [".py", ".go", ".swift", ".kt", ".kts", ".rb", ".java", ".rs", ".php", ".sh"]
+  },
+  "kinds": {
+    "db-write": { "short": "writes", "level": "look-closely", "badge": "[DB write]", "column": "database", "text": "writes to database" },
+    "db-read": { "short": "reads", "level": "normal", "badge": "[DB read]", "column": "database", "text": "reads from database" },
+    "api-write": { "short": "calls out", "level": "look-closely", "badge": "[calls out]", "column": "outside", "text": "calls an outside service and sends data that changes it" },
+    "api-read": { "short": "calls out", "level": "normal", "badge": "[calls out]", "column": "outside", "text": "calls an outside service to read" },
+    "sends": { "short": "sends", "level": "look-closely", "badge": "[sends]", "column": "other", "text": "sends something out that cannot be undone" },
+    "files": { "short": "deletes or overwrites file", "level": "look-closely", "badge": "[deletes]", "column": "other", "text": "deletes or overwrites files" },
+    "entry": { "short": "entry point", "level": "look-closely", "badge": null, "column": "other", "text": "changes an entry point that others call" },
+    "auth": { "short": "login or permission", "level": "look-closely", "badge": "[login/permission]", "column": "other", "text": "touches login or permission code" },
+    "structure": { "short": "database structure", "level": "look-closely", "badge": "[structure change]", "column": "other", "text": "changes the database structure" },
+    "settings": { "short": "setting", "level": "look-closely", "badge": "[settings]", "column": "other", "text": "changes settings or environment names" }
+  },
+  "effects": [
+    { "kind": "db-write", "scope": "function", "regex": "\\.(insertOne|insertMany|updateOne|updateMany|replaceOne|findOneAndUpdate|findOneAndReplace|findOneAndDelete|findByIdAndUpdate|findByIdAndDelete|deleteOne|deleteMany|bulkWrite|save)\\s*\\(", "target": "receiver", "fields": true },
+    { "kind": "db-write", "scope": "function", "regex": "\\bprisma\\.(\\w+)\\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\\s*\\(", "target": "capture", "fields": true },
+    { "kind": "db-write", "scope": "function", "regex": "\\b(setDoc|updateDoc|deleteDoc|addDoc)\\s*\\(", "target": "string-arg", "fields": true },
+    { "kind": "db-write", "scope": "function", "regex": "\\b(?:INSERT\\s+INTO|UPDATE|DELETE\\s+FROM)\\s+[\"`]?(\\w+)", "target": "capture" },
+    { "kind": "db-write", "scope": "function", "regex": "\\bredis\\w*\\.(set|hset|hmset|del|lpush|rpush|sadd|zadd|incr|expire)\\s*\\(", "target": "fixed:redis" },
+    { "kind": "db-write", "scope": "function", "regex": "\\b(AsyncStorage|localStorage|sessionStorage)\\.(setItem|removeItem|multiSet|multiRemove|clear)\\s*\\(", "target": "capture" },
+    { "kind": "db-write", "scope": "function", "regex": "\\bSecureStore\\.(setItemAsync|deleteItemAsync)\\s*\\(", "target": "fixed:SecureStore" },
+    { "kind": "db-read", "scope": "function", "regex": "(?:\\bcollection\\([^)]*\\)|\\b[A-Z]\\w*|\\bdb\\.\\w+|\\b\\w+(?:Collection|Model))\\.(find|findOne|findById|aggregate|countDocuments|distinct)\\s*\\(", "target": "receiver" },
+    { "kind": "db-read", "scope": "function", "regex": "\\bprisma\\.(\\w+)\\.(find\\w*|count|aggregate|groupBy)\\s*\\(", "target": "capture" },
+    { "kind": "db-read", "scope": "function", "regex": "\\b(getDoc|getDocs|onSnapshot)\\s*\\(", "target": "string-arg" },
+    { "kind": "db-read", "scope": "function", "regex": "\\bSELECT\\s[^;]{0,200}?\\bFROM\\s+[\"`]?(\\w+)", "target": "capture" },
+    { "kind": "db-read", "scope": "function", "regex": "\\bredis\\w*\\.(get|hget|hgetall|lrange|smembers|zrange)\\s*\\(", "target": "fixed:redis" },
+    { "kind": "db-read", "scope": "function", "regex": "\\b(AsyncStorage|localStorage|sessionStorage)\\.(getItem|multiGet)\\s*\\(", "target": "capture" },
+    { "kind": "api-read", "scope": "function", "regex": "\\bfetch\\s*\\(", "target": "first-arg", "method": "option", "fields": true },
+    { "kind": "api-read", "scope": "function", "regex": "\\b(?:axios|got|ky|superagent)\\.(get|post|put|patch|delete)\\s*\\(", "target": "first-arg", "method": "capture", "fields": true },
+    { "kind": "api-read", "scope": "function", "regex": "\\baxios\\s*\\(", "target": "first-arg", "method": "option", "fields": true },
+    { "kind": "api-read", "scope": "function", "regex": "\\bhttps?\\.request\\s*\\(", "target": "first-arg", "method": "option" },
+    { "kind": "api-read", "scope": "function", "regex": "\\.send\\s*\\(\\s*new\\s+(\\w+?)Command\\s*\\(", "target": "capture", "method": "command" },
+    { "kind": "api-read", "scope": "function", "regex": "\\buse(?:Lazy)?Query\\s*\\(\\s*(\\w+)", "target": "capture", "method": "fixed:QUERY" },
+    { "kind": "api-write", "scope": "function", "regex": "\\buseMutation\\s*\\(\\s*(\\w+)", "target": "capture", "method": "fixed:MUTATION" },
+    { "kind": "sends", "scope": "function", "regex": "\\b\\w*[Qq]ueue\\w*\\.(add|addBulk|publish|sendMessage)\\s*\\(", "target": "receiver" },
+    { "kind": "sends", "scope": "function", "regex": "\\b(sendMail|sendEmail|sendSms|sendSMS|sendPush|sendNotification|sendPushNotification|scheduleNotificationAsync)\\s*\\(", "target": "capture" },
+    { "kind": "sends", "scope": "function", "regex": "\\b(transporter|mailer|sgMail|twilio\\.messages|resend\\.emails)\\.(send|sendMail|create)\\s*\\(", "target": "capture" },
+    { "kind": "files", "scope": "function", "regex": "\\bfs(?:\\.promises)?\\.(writeFile|writeFileSync|appendFile|appendFileSync|unlink|unlinkSync|rm|rmSync|rmdir|rmdirSync|rename|renameSync|copyFile|copyFileSync)\\s*\\(", "target": "first-arg" },
+    { "kind": "files", "scope": "function", "regex": "(?<![.\\w])(writeFileSync|writeFile|unlinkSync|unlink|rmSync|renameSync)\\s*\\(", "target": "first-arg" },
+    { "kind": "files", "scope": "function", "regex": "\\b(deleteObject|uploadBytes|uploadString)\\s*\\(", "target": "capture" },
+    { "kind": "entry", "scope": "function", "regex": "\\b(?:router|app|server|fastify)\\.(?:get|post|put|patch|delete|all|use)\\s*\\(\\s*[\"'`]([^\"'`]+)", "target": "capture" },
+    { "kind": "entry", "scope": "function", "regex": "@(?:Get|Post|Put|Patch|Delete|All)\\s*\\(\\s*[\"'`]?([^\"'`)]*)", "target": "capture" },
+    { "kind": "auth", "scope": "changed-lines", "regex": "\\b(jwt|JWT|jsonwebtoken|bcrypt|password|passwd|token|\\w+Token|requireAuth|isAuthenticated|authorize|permissions?|session|signIn|signOut|login|logout)\\b", "target": "capture" },
+    { "kind": "structure", "scope": "changed-lines", "regex": "\\bnew\\s+(?:mongoose\\.)?Schema\\s*\\(", "target": "fixed:schema" },
+    { "kind": "structure", "scope": "changed-lines", "regex": "\\b(?:CREATE|ALTER|DROP)\\s+TABLE\\s+[\"`]?(\\w+)", "target": "capture" },
+    { "kind": "settings", "scope": "changed-lines", "regex": "\\bprocess\\.env\\.([A-Z][A-Z0-9_]*)", "target": "capture" },
+    { "kind": "settings", "scope": "changed-lines", "regex": "\\bimport\\.meta\\.env\\.([A-Z][A-Z0-9_]*)", "target": "capture" }
+  ],
+  "paths": [
+    { "kind": "structure", "path": "(^|/)migrations?/|\\.sql$|(^|/)schema\\.prisma$", "text": "database structure or migration file" },
+    { "kind": "auth", "path": "(auth|permission|polic(y|ies)|guard|middleware|acl)[^/]*(/|$)|(^|/)(firestore|storage|database)\\.rules$", "text": "login, permission or access-rule file" },
+    { "kind": "settings", "path": "(^|/)package\\.json$", "line": "^\\s*\"([@\\w./-]+)\"\\s*:\\s*\"(?:[\\^~<>=]|\\d|\\*|workspace:|file:|github:|git\\+)", "text": "dependencies changed" },
+    { "kind": "settings", "path": "(^|/)\\.env(\\.[^/]*)?$", "line": "^\\s*(?:export\\s+)?([A-Z][A-Z0-9_]*)\\s*=", "text": "environment names changed" },
+    { "kind": "settings", "path": "\\.config\\.[cm]?[jt]s$|(^|/)(tsconfig[^/]*\\.json|app\\.json|eas\\.json|Dockerfile[^/]*|docker-compose[^/]*\\.ya?ml|\\.gitlab-ci\\.yml)$|(^|/)\\.github/workflows/|(^|/)\\.circleci/", "text": "settings, build or deploy file" }
+  ],
+  "normal": { "usedBy": 5, "changedLines": 80 },
+  "ignoreCalls": [
+    "if", "for", "while", "switch", "catch", "function", "return", "typeof", "super", "import", "require", "await", "new",
+    "map", "filter", "forEach", "reduce", "find", "some", "every", "includes", "indexOf", "push", "pop", "shift", "unshift", "slice", "splice", "concat", "join", "split", "trim", "replace", "replaceAll", "match", "matchAll", "test", "exec", "startsWith", "endsWith", "toLowerCase", "toUpperCase", "toString", "padStart", "padEnd", "sort", "reverse", "flat", "flatMap", "fill", "keys", "values", "entries", "has", "get", "set", "add", "delete", "collection", "doc", "then", "finally", "bind", "call", "apply", "resolve", "reject", "all", "allSettled", "race",
+    "console", "JSON", "Object", "Math", "Array", "String", "Number", "Boolean", "Promise", "Date", "Set", "Map", "RegExp", "Error", "Symbol", "Buffer", "parseInt", "parseFloat", "isNaN", "URL", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+    "log", "warn", "error", "info", "debug", "stringify", "parse", "assign", "freeze", "from", "isArray", "max", "min", "floor", "ceil", "round", "abs", "now", "useState", "useEffect", "useMemo", "useCallback", "useRef", "describe", "it", "expect"
+  ]
+}

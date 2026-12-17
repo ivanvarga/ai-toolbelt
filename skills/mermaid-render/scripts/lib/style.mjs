@@ -7,6 +7,7 @@ export const PALETTE = {
 export const FLOWCHART_INIT =
   "%%{init: {'flowchart': {'wrappingWidth': 9999}, 'themeVariables': {'fontSize': '14px'}}}%%";
 export const SUBGRAPH_STYLE = "rx:10,ry:10,fill:#1e293b,stroke:#334155,color:#94a3b8";
+export const EMPHASIS = "stroke-width:5px";
 
 export function classDefLines() {
   return Object.entries(PALETTE).map(

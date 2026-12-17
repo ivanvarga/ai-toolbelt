@@ -35,6 +35,12 @@ Both diagrams are rendered and readable on their own, so I can verify the proces
 
 Write `SPEC.md` where the brief says. It holds: file-level structure (files and modules touched or added), key signatures, edge cases, test notes, tagged assumptions, a **Decisions** list recording my answers or accepted defaults, and a **Gotchas** section seeded from the code and research (non-obvious constraints, traps, things that look reusable but are not). The plan-fidelity gate also checks the build against these decisions. Executors append newly found gotchas to `GOTCHAS.md` next to `SPEC.md`.
 
+## Planning rules
+
+- The plan names the existing utilities, patterns and libraries to reuse, found by searching the repo and its dependencies, never assumed. Reinventing existing code is mostly a planning failure, so settle it here, not in the build.
+- State "no new abstraction" unless one is justified; if justified, say why and keep it minimal.
+- Do not prescribe helper-function splits. Describe behavior and where it lives; leave the code shape to the implementer, who keeps logic inline unless it is reused or a separate concept.
+
 ## Flowchart rules
 
 - **One chart per flow. Never split a flow across several diagrams.** If it grows too big to read, raise the abstraction level (merge steps, collapse detail) instead of splitting. Do not use any renderer option that auto-splits a chart.
