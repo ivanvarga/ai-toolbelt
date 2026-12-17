@@ -39,6 +39,7 @@ For the helper that gets the `walkthrough` gate. You write words only; the scrip
       "nodes": ["cancel"],
       "functions": { "cancelOrder": { "does": "One plain sentence.", "aiEffects": [{ "column": "other", "text": "saves a history line" }] } },
       "calls": { "audit.record(...)": "It looks like it saves a line of history." },
+      "bugs": [{ "trigger": "the refund call fails after the order is saved", "result": "the order shows cancelled but the customer never gets the money back", "at": "src/orders/cancel-order.ts:44", "label": "confirmed" }],
       "terms": {}
     }
   ]
@@ -50,6 +51,14 @@ For the helper that gets the `walkthrough` gate. You write words only; the scrip
 - `aiEffects` (columns `database`, `outside`, `other`) and `calls` explain only what the script could not find. The card marks them "AI reading, not checked".
 - No attention, reason or ordering fields: the script owns those.
 
+## Possible bugs
+
+`bugs` lists real bugs only; leave it out when there are none, never fill it. A bug counts only when you can name the concrete input, state or sequence that reaches it (`trigger`), the wrong result for the user or the data (`result`), and where (`at`, `file:line`). Illustrative kinds: a wrong condition or off-by-one, an unhandled rejection or half-finished write, a race or double submit, a missing await, a stale cache, a caller broken by a changed signature, a permission check skipped on one path, data lost on delete or migration.
+
+Never list: a guard for a case the types, callers or framework already rule out; style; "consider adding validation"; anything with no trigger that can actually happen.
+
+Before writing one, search the callers and the types, try to prove it wrong, and reproduce it cheaply when you can (a small script in `<dir>`, never in the repo). `label` is `confirmed` (reproduced, or proven from the code) or `suspected, not checked`. A confirmed bug raises its file to LOOK CLOSELY and marks its flowchart step, so the file must be named by a step.
+
 ## What `cards.mjs check` rejects
 
 - a word from `plain-words.json` (it prints the replacement)
@@ -59,6 +68,7 @@ For the helper that gets the `walkthrough` gate. You write words only; the scrip
 - a sentence over 25 words
 - a `purpose` of more than one sentence
 - a `check` item without a line
+- a bug without `trigger`, `result`, `at` as `file:line`, or `label`; a confirmed bug whose file no flowchart step names
 
 ## Skipped files
 

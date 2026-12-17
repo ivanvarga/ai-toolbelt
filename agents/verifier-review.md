@@ -38,10 +38,10 @@ Lint help, when the project uses ESLint (or an equivalent) and its own lint pass
 
 **walkthrough** — Not a pass/fail gate: prepare the user's file-by-file review as `tb:review-walkthrough` describes, in the handoff directory from the brief, never the repo. The brief gives the absolute scripts path.
 1. Run `facts.mjs` first (`--repo --base --head --out <dir>/facts.json`). The facts and the attention levels are the script's: never edit `facts.json` and never set importance yourself.
-2. Write `walkthrough.json` with words only, in the shape the skill shows: file order is the story order (top-down); per file `purpose` (the file as a whole, one sentence), `changed`, at most 3 `check` items each with a line, `nodes`, `terms`; per changed function `does`; `aiEffects` and `calls` only for what the script did not find. Plain words: no invented labels, explain a term the first time, real function and file names in backticks.
+2. Write `walkthrough.json` with words only, in the shape the skill shows: file order is the story order (top-down); per file `purpose` (the file as a whole, one sentence), `changed`, at most 3 `check` items each with a line, `nodes`, `terms`; per changed function `does`; `aiEffects` and `calls` only for what the script did not find; `bugs` only for real bugs as `references/prepare.md` defines them (trigger, wrong result, `file:line`, `confirmed` or `suspected, not checked`; check callers and types and try to disprove each first; never guards for impossible cases). Plain words: no invented labels, explain a term the first time, real function and file names in backticks.
 3. Write `flow.json` (one flowchart, grouped, every branch) with `symbols` on each step naming the functions or files it stands for; run `facts.mjs --annotate-flow` until it exits 0 (every function with a LOOK CLOSELY effect must be on a step). Write `data.json` only when a structure changed.
 4. Run `cards.mjs check --dir <dir>` and fix the words until it passes.
-Verdict is `READY` with the file count, how many need a close look, and the skipped test count.
+Verdict is `READY` with the file count, how many need a close look, the skipped test count, and the confirmed and suspected bug counts.
 
 ## Process
 

@@ -1,6 +1,6 @@
 ---
 name: tb:review-walkthrough
-description: "Guided, file-by-file walkthrough of a code change for the user to understand it: explain this diff, walk me through the changes, review file by file with me, what did the AI (or another agent) change, take me through what you built before the PR or merge. Load it before running git diff yourself: its scripts find which changed functions write to the database, call outside services or touch login and settings, rank which files need a close look, skip tests, and draw a flowchart of the whole change; then the user asks questions per file and types next to move on. Also the orchestrator review step before the PR question. Not for hunting bugs (code review), PR descriptions, change-map diagrams, catching up on a branch, or explaining one existing function."
+description: "Guided, file-by-file walkthrough of a code change for the user to understand it: explain this diff, walk me through the changes, review file by file with me, what did the AI (or another agent) change, take me through what you built before the PR or merge. Load it before running git diff yourself: its scripts find which changed functions write to the database, call outside services or touch login and settings, rank which files need a close look, skip tests, and draw a flowchart of the whole change; each file card also lists possible bugs with what triggers them; then the user asks questions per file and types next to move on. Also the orchestrator review step before the PR question. Not for a full code review, PR descriptions, change-map diagrams, catching up on a branch, or explaining one existing function."
 ---
 
 # Review walkthrough
@@ -80,6 +80,8 @@ Every reply in the walkthrough starts `TL;DR: <Task> (<repo>, review with you): 
 
 Relay the script output as is, after your TL;DR line. Only `next` marks a file reviewed; a jump does not. Never move on your own: the user decides when a file is understood.
 
+Only `cards.mjs` opens and closes the review panes. Never run `cmux diff`, `cmux markdown` or `cmux close-surface` yourself during the walkthrough: a pane the script did not open is never closed, so views pile up. If the output ends with `The change itself: <patch>` instead of the panes line, the diff did not open; run `where` to try again.
+
 ## 5. Talking about the current file
 
 Anything else is about the file on screen: questions, "why", "show me the call", "ok", "looks good", objections, change requests. End every such reply with `Still on file <i> of <N> (<path>). Type next to move on.`
@@ -88,6 +90,7 @@ Anything else is about the file on screen: questions, "why", "show me the call",
 - **Something in another file**: answer briefly and say where: "That happens in file 5 (`src/api/orders.ts`). Type `go 5` to look at it."
 - **Comment or "looks good"**: `cards.mjs note <text> --dir <dir>`.
 - **"Show me the call"**: file and line, at most 10 quoted lines in chat. The diff pane stays on this file.
+- **"Fix it"** about a possible bug on the card: a change request (section 6) naming that bug.
 
 Use a fresh helper per question rather than one long-lived helper per file: it reads the current patch, and the state file keeps the conversation.
 

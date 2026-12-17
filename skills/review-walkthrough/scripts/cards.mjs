@@ -10,6 +10,7 @@ const HTML_SCRIPT = fileURLToPath(new URL("../../mermaid-render/scripts/html.mjs
 const PLAIN_WORDS = JSON.parse(readFileSync(new URL("./plain-words.json", import.meta.url), "utf8"));
 const LEVEL_WORDS = { "look-closely": "LOOK CLOSELY", normal: "NORMAL", skim: "SKIM" };
 const STATUS_WORDS = { added: "new", modified: "changed", deleted: "deleted" };
+const BUG_LABELS = ["confirmed", "suspected, not checked"];
 const COMMAND_LINE = "Type next, back, go <number or name>, list, important, or just talk about this file.";
 const USAGE = "usage: cards.mjs <check|open|go <n|name>|next|back|skip|important|list|where|flow|pack [n]|note <text>|ask --q <q> --a <a>|change <text>|change-state <id> <state> [note]|refresh|summary|close> --dir <dir>";
 
@@ -28,6 +29,15 @@ function factsFor(ctx, path) {
 
 function wordsFor(ctx, path) {
   return ctx.words.files.find((file) => file.path === path) ?? {};
+}
+
+function hasConfirmedBug(words) {
+  return (words.bugs ?? []).some((bug) => bug.label === "confirmed");
+}
+
+function attentionOf(ctx, path) {
+  if (hasConfirmedBug(wordsFor(ctx, path))) return "look-closely";
+  return factsFor(ctx, path).attention;
 }
 
 function cell(text) {
@@ -50,12 +60,18 @@ function fileLine(ctx, index) {
   return `FILE ${index + 1} of ${ctx.state.files.length}   \`${facts.path}\`   ${status}   +${facts.added} -${facts.removed} lines`;
 }
 
-function reasonLines(facts) {
-  if (!facts.reasons.length) return [`No database, outside call, login or config found. ${facts.added + facts.removed} lines changed.`];
-  return facts.reasons.map((reason) => {
+function reasonLines(facts, words) {
+  const lines = facts.reasons.map((reason) => {
     const where = reason.side === "old" ? `was ${facts.oldPath ?? facts.path}:${reason.line}` : `${facts.path}:${reason.line}`;
     return `- ${reason.text}   \`${where}\``;
   });
+  if (!lines.length) lines.push(`No database, outside call, login or config found. ${facts.added + facts.removed} lines changed.`);
+  if (hasConfirmedBug(words)) lines.push("- a possible bug below is confirmed (found by AI, checked against the code)");
+  return lines;
+}
+
+function bugLines(words) {
+  return (words.bugs ?? []).map((bug) => `- ${bug.label.toUpperCase()}: when ${bug.trigger}, ${bug.result}   \`${bug.at}\``);
 }
 
 function effectCell(fn, aiEffects, column, kinds) {
@@ -77,7 +93,8 @@ export function render(ctx, index, kinds) {
   const entry = ctx.state.files[index];
   const facts = factsFor(ctx, entry.path);
   const words = wordsFor(ctx, entry.path);
-  const level = LEVEL_WORDS[facts.attention];
+  const level = LEVEL_WORDS[attentionOf(ctx, entry.path)];
+  const bugs = bugLines(words);
 
   const functionLines = [];
   if (facts.language === "document") {
@@ -119,7 +136,8 @@ export function render(ctx, index, kinds) {
     `ATTENTION: ${level}`, "",
     "**What this file is for**", "", words.purpose ?? "(no words written yet)", "",
     "**What changed here**", "", words.changed ?? "(no words written yet)", "",
-    `**Why it is ranked ${level}**   (found by script, not by AI)`, "", ...reasonLines(facts), "",
+    `**Why it is ranked ${level}**   (found by script, not by AI)`, "", ...reasonLines(facts, words), "",
+    ...(bugs.length ? ["**Possible bugs**", "", ...bugs, ""] : []),
     ...functionLines, "",
     "**Not checked automatically**", "", ...uncheckedLines, "",
     "**What to check**", "", ...(checks.length ? checks : ["none"]), "",
@@ -170,6 +188,10 @@ function surfaceOf(output) {
   return output.match(/surface=(\S+)/)?.[1] ?? null;
 }
 
+function closeSurface(ws, surface) {
+  cmux(["close-surface", "--surface", surface, "--workspace", ws], 3);
+}
+
 function takeNotice(ctx) {
   const notice = ctx.state.notice;
   ctx.state.notice = "";
@@ -180,7 +202,7 @@ function show(ctx, index, kinds) {
   ctx.state.current = index;
   const rows = ctx.state.files.map((entry, i) => {
     const marker = i === ctx.state.current ? "**>**" : "";
-    return `| ${marker} | ${i + 1} | ${LEVEL_WORDS[factsFor(ctx, entry.path).attention]} | ${entry.status} | \`${cell(entry.path)}\` |`;
+    return `| ${marker} | ${i + 1} | ${LEVEL_WORDS[attentionOf(ctx, entry.path)]} | ${entry.status} | \`${cell(entry.path)}\` |`;
   });
   const page = join(ctx.dir, "review.md");
   writeFileSync(page, [`# ${whereLine(ctx)}`, "", "|  | # | Attention | State | File |", "|---|---|---|---|---|", ...rows, "", "---", "", render(ctx, index, kinds), ""].join("\n"));
@@ -189,17 +211,17 @@ function show(ctx, index, kinds) {
   const ws = workspace(ctx);
   if (ws) {
     const previous = ctx.state.panes.diff;
-    ctx.state.panes.diff = surfaceOf(cmux(["diff", patch, "--title", ctx.state.files[index].path, "--workspace", ws, "--focus", "false"], 3));
-    if (previous) cmux(["close-surface", "--surface", previous, "--workspace", ws]);
+    ctx.state.panes.diff = surfaceOf(cmux(["diff", patch, "--title", ctx.state.files[index].path, "--workspace", ws, "--focus", "false"], 5));
+    if (previous) closeSurface(ws, previous);
     if (!ctx.state.panes.review && ctx.state.panes.diff) {
       ctx.state.panes.review = surfaceOf(cmux(["markdown", "open", page, "--workspace", ws, "--surface", ctx.state.panes.diff, "--direction", "down", "--focus", "false"], 3));
     }
   }
-  if (!ws || !ctx.state.panes.review) return `${takeNotice(ctx)}${render(ctx, index, kinds)}\n\nThe change itself: ${patch}`;
+  if (!ws || !ctx.state.panes.review || !ctx.state.panes.diff) return `${takeNotice(ctx)}${render(ctx, index, kinds)}\n\nThe change itself: ${patch}`;
 
   const facts = factsFor(ctx, ctx.state.files[index].path);
   const words = wordsFor(ctx, facts.path);
-  const short = [whereLine(ctx), "", fileLine(ctx, index), "", `ATTENTION: ${LEVEL_WORDS[facts.attention]}`, ...reasonLines(facts), "", words.purpose ?? "", "", words.changed ?? "", "", COMMAND_LINE];
+  const short = [whereLine(ctx), "", fileLine(ctx, index), "", `ATTENTION: ${LEVEL_WORDS[attentionOf(ctx, facts.path)]}`, ...reasonLines(facts, words), ...bugLines(words), "", words.purpose ?? "", "", words.changed ?? "", "", COMMAND_LINE];
   return `${takeNotice(ctx)}${short.join("\n")}\n\nThe full card and the diff are in the panes on the right.`;
 }
 
@@ -222,7 +244,15 @@ function moveForward(ctx, kinds) {
 function openFlow(ctx) {
   if (!ctx.flowFile) return "No flowchart was prepared for this review.";
   const out = join(ctx.dir, "flow.html");
-  const result = spawnSync(process.execPath, [HTML_SCRIPT, "--title", "Change flow", "--out", out], { input: readFileSync(ctx.flowFile, "utf8"), encoding: "utf8" });
+  const ws = workspace(ctx);
+  if (ws && ctx.state.panes.flow) closeSurface(ws, ctx.state.panes.flow);
+  const bugPaths = ctx.words.files.filter(hasConfirmedBug).map((file) => file.path);
+  for (const node of ctx.flow.nodes ?? []) {
+    if (!(node.symbols ?? []).some((ref) => bugPaths.includes(ref.split("#")[0]))) continue;
+    node.badges = [...(node.badges ?? []), "[bug]"];
+    node.emphasis = "strong";
+  }
+  const result = spawnSync(process.execPath, [HTML_SCRIPT, "--title", "Change flow", "--out", out], { input: JSON.stringify(ctx.flow), encoding: "utf8" });
   ctx.state.panes.flow = surfaceOf(result.stderr) ?? ctx.state.panes.flow;
   return `Flowchart opened (${out}).`;
 }
@@ -317,6 +347,17 @@ export function checkWords(facts, walkthrough, flow) {
       (fnWords.aiEffects ?? []).forEach((effect, i) => checkText(at(`functions.${id}.aiEffects[${i}]`), effect.text, file.terms));
     }
     for (const [call, reading] of Object.entries(file.calls ?? {})) checkText(at(`calls.${call}`), reading, file.terms);
+    (file.bugs ?? []).forEach((bug, i) => {
+      const where = at(`bugs[${i}]`);
+      if (!bug.trigger) problems.push(`${where}: needs "trigger", the input, state or steps that reach it`);
+      if (!bug.result) problems.push(`${where}: needs "result", the wrong result for the user or the data`);
+      if (!/^[^\s:]+:\d+$/.test(bug.at ?? "")) problems.push(`${where}: needs "at" as file:line`);
+      if (!BUG_LABELS.includes(bug.label)) problems.push(`${where}: "label" must be ${BUG_LABELS.map((label) => `"${label}"`).join(" or ")}`);
+      checkText(`${where}.trigger`, bug.trigger, file.terms);
+      checkText(`${where}.result`, bug.result, file.terms);
+    });
+    const onFlow = (flow?.nodes ?? []).some((node) => (node.symbols ?? []).some((ref) => ref.split("#")[0] === file.path));
+    if (flow && hasConfirmedBug(file) && !onFlow) problems.push(`${at("bugs")}: a confirmed bug, but no step in the flowchart names this file`);
   }
   return problems;
 }
@@ -327,7 +368,7 @@ function run(command, ctx, kinds) {
   const count = (status) => ctx.state.files.filter((file) => file.status === status).length;
 
   if (command === "open") {
-    const look = ctx.state.files.map((file, i) => ({ file, i })).filter(({ file }) => factsFor(ctx, file.path).attention === "look-closely").map(({ i }) => i + 1);
+    const look = ctx.state.files.map((file, i) => ({ file, i })).filter(({ file }) => attentionOf(ctx, file.path) === "look-closely").map(({ i }) => i + 1);
     const opening = [
       `${ctx.state.files.length} files. ${look.length} need a close look${look.length ? `: ${look.join(", ")}` : ""}.`,
       `Test files changed too: ${ctx.facts.skipped.tests.length}. They are not shown; each card says when its test changed.`,
@@ -363,14 +404,14 @@ function run(command, ctx, kinds) {
       const index = (ctx.state.current + step) % total;
       const file = ctx.state.files[index];
       const open = !["reviewed", "skipped"].includes(file.status);
-      if (open && factsFor(ctx, file.path).attention === "look-closely") return show(ctx, index, kinds);
+      if (open && attentionOf(ctx, file.path) === "look-closely") return show(ctx, index, kinds);
     }
     return stay(ctx, "No file left that needs a close look.");
   }
   if (command === "list") {
     const lines = ctx.state.files.map((file, i) => {
       const marker = i === ctx.state.current ? ">" : " ";
-      return `${marker} ${i + 1}. ${LEVEL_WORDS[factsFor(ctx, file.path).attention].padEnd(12)} ${file.status.padEnd(18)} ${file.path}`;
+      return `${marker} ${i + 1}. ${LEVEL_WORDS[attentionOf(ctx, file.path)].padEnd(12)} ${file.status.padEnd(18)} ${file.path}`;
     });
     return stay(ctx, lines.join("\n"));
   }
@@ -462,7 +503,7 @@ function run(command, ctx, kinds) {
   }
   if (command === "close") {
     const ws = workspace(ctx);
-    for (const surface of Object.values(ctx.state.panes)) if (ws && surface) cmux(["close-surface", "--surface", surface, "--workspace", ws]);
+    for (const surface of Object.values(ctx.state.panes)) if (ws && surface) closeSurface(ws, surface);
     ctx.state.panes = {};
     return "Closed the review panes.";
   }
