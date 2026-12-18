@@ -38,7 +38,7 @@ Asked directly (no orchestrator run, e.g. "explain this diff"): write `TASK.md` 
 
 Make a handoff directory `<dir>`: the session scratchpad if there is one, otherwise `mktemp -d`. Never the repo.
 
-Spawn ONE `tb:verifier-review` with gate `walkthrough`. Brief it with: the branch, worktree path, fetched base, plan or SPEC.md, the `TASK.md` path, `<dir>`, `<scripts>`, and `<scripts>/../references/prepare.md` as its instructions. It writes `facts.json`, `walkthrough.json`, `flow.json` and maybe `data.json` in `<dir>`.
+Spawn ONE `tb:verifier-review` with gate `walkthrough`. Brief it with: the branch, worktree path, fetched base, plan or SPEC.md, the `TASK.md` path, `<dir>`, `<scripts>`, and `<scripts>/../references/prepare.md` as its instructions. It first lints and autofixes the changed files with `lint.mjs` (the project's own rules, else the standard ones), so the review shows fixed code, then writes `lint.json`, `facts.json`, `walkthrough.json`, `flow.json` and maybe `data.json` in `<dir>`.
 
 Then run `node <scripts>/cards.mjs check --dir <dir>` yourself. If it fails, do not open the review: send the problems to a fresh walkthrough helper.
 
@@ -56,7 +56,7 @@ Then run `node <scripts>/cards.mjs check --dir <dir>` yourself. If it fails, do 
 node <scripts>/cards.mjs open --dir <dir> --workspace <ref>
 ```
 
-It creates `walkthrough-state.json`, opens the flowchart, the review page and the first file's diff, and prints the opening lines ("9 files. 3 need a close look: 2, 3, 7.") plus the short card. Reply with your TL;DR line, then the script output. When `data.json` exists, open it too:
+It creates `walkthrough-state.json`, opens the flowchart, the review page and the first file's diff, and prints the opening lines ("9 files. 3 need a close look: 2, 3, 7." and what the linter fixed and left) plus the short card; each card lists the linter problems left in its file. Reply with your TL;DR line, then the script output. When `data.json` exists, open it too:
 
 ```bash
 node <scripts>/../../mermaid-render/scripts/html.mjs --title "Data" --out <dir>/data.html < <dir>/data.json
@@ -99,7 +99,7 @@ Use a fresh helper per question rather than one long-lived helper per file: it r
 1. `cards.mjs change <request> --dir <dir>` prints the id (`c1`) and marks the file `changing`.
 2. A large request (it changes the design, not one function) is not built silently: say so and ask for one word, `build` or `note` (`note` keeps it as a comment for after the review).
 3. Build it in the background: a fresh `tb:executor` on the same branch with the request, the pack and GOTCHAS.md, then `cards.mjs change-state c1 building --dir <dir>`. One builder at a time, because two on one branch collide; later requests wait in `queue`. The user keeps reviewing meanwhile.
-4. When it finishes: `change-state c1 done` (or `failed "<reason>"`), re-run `facts.mjs` to `<dir>/facts.json`, then `cards.mjs refresh --dir <dir>`. It marks the requested file and every reviewed file whose patch changed as `changed-look-again`, and prints `rewriteWords`: have a fresh walkthrough helper rewrite only those entries, then `check` again.
+4. When it finishes: `change-state c1 done` (or `failed "<reason>"`), re-run `lint.mjs` and `facts.mjs` as in `references/prepare.md`, then `cards.mjs refresh --dir <dir>`. It marks the requested file and every reviewed file whose patch changed as `changed-look-again`, and prints `rewriteWords`: have a fresh walkthrough helper rewrite only those entries, then `check` again.
 5. The next script output starts with a notice ("Change c1 is done; files 3 and 5 changed since you looked, type `go 3`."). A failure is reported the same way and stays listed.
 6. The slow full checks (review gates and the recorded run) run once, at `done`, if any change was made.
 

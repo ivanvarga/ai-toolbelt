@@ -123,6 +123,17 @@ test('review-facts', async (t) => {
     assert.equal(git(dirty, ['status', '--porcelain']), statusBefore);
   });
 
+  await t.test('with a base, uncommitted work is reviewed on top of the branch', () => {
+    const dirty = makeRepo();
+    assert.deepEqual(detectRange(dirty, 'base'), { base: 'base', head: 'HEAD' });
+    write(dirty, 'src/untracked.ts', 'export const untracked = 1;\n');
+    const range = detectRange(dirty, 'base');
+    assert.equal(range.base, 'base');
+    const paths = collect({ repo: dirty, ...range }).files.map((f) => f.path);
+    assert.ok(paths.includes('src/untracked.ts'));
+    assert.ok(paths.includes(order));
+  });
+
   await t.test('flowchart badges, emphasis and coverage', () => {
     const signals = loadSignals(repo);
     const flow = {

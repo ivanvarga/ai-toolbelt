@@ -270,11 +270,11 @@ function show(repo, ref, path) {
 
 const STATUS = { A: "added", M: "modified", D: "deleted", R: "renamed", C: "added", T: "modified" };
 
-export function detectRange(repo) {
+export function detectRange(repo, base) {
   if (!git(repo, ["status", "--porcelain"]).trim()) {
+    if (base) return { base, head: "HEAD" };
     const name = execFileSync("bash", [fileURLToPath(BASE_SCRIPT), "--fetch"], { cwd: repo, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    const base = git(repo, ["remote"]).trim() ? `origin/${name}` : name;
-    return { base, head: "HEAD" };
+    return { base: git(repo, ["remote"]).trim() ? `origin/${name}` : name, head: "HEAD" };
   }
   const scratch = mkdtempSync(join(tmpdir(), "review-index-"));
   const index = join(scratch, "index");
@@ -285,7 +285,14 @@ export function detectRange(repo) {
   const head = git(repo, ["commit-tree", tree, "-p", "HEAD", "-m", "uncommitted changes"], env).trim();
   rmSync(scratch, { recursive: true });
   const branch = git(repo, ["rev-parse", "--abbrev-ref", "HEAD"]).trim();
-  return { base: "HEAD", head, branch: `${branch}, uncommitted changes` };
+  return { base: base ?? "HEAD", head, branch: `${branch}, uncommitted changes` };
+}
+
+export function changedFiles(repo, base, head) {
+  return git(repo, ["diff", "--name-status", "-M", `${base}...${head}`]).split("\n").filter(Boolean).map((line) => {
+    const [code, first, second] = line.split("\t");
+    return { status: STATUS[code[0]] ?? "modified", path: second ?? first, oldPath: second ? first : undefined };
+  });
 }
 
 export function collect({ repo, base, head, branch }) {
@@ -301,10 +308,7 @@ export function collect({ repo, base, head, branch }) {
   const range = `${base}...${head}`;
   const skipTests = signals.skip.tests.map((p) => new RegExp(p));
   const skipOther = signals.skip.other.map((p) => new RegExp(p));
-  const entries = git(repo, ["diff", "--name-status", "-M", range]).split("\n").filter(Boolean).map((line) => {
-    const [code, first, second] = line.split("\t");
-    return { status: STATUS[code[0]] ?? "modified", path: second ?? first, oldPath: second ? first : undefined };
-  });
+  const entries = changedFiles(repo, base, head);
   const tests = entries.filter((e) => skipTests.some((re) => re.test(e.path))).map((e) => e.path);
   const other = entries.filter((e) => !tests.includes(e.path) && skipOther.some((re) => re.test(e.path))).map((e) => e.path);
   const reviewed = entries.filter((e) => !tests.includes(e.path) && !other.includes(e.path));
@@ -533,7 +537,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   } else {
     const repo = resolve(arg("--repo") ?? ".");
     const base = arg("--base");
-    const range = base ? { base, head: arg("--head") ?? "HEAD" } : detectRange(repo);
+    const head = arg("--head");
+    const range = base && head ? { base, head } : detectRange(repo, base);
     writeOut(collect({ repo, ...range }));
   }
 }

@@ -71,7 +71,7 @@ Pick by current capability and cost, never by remembered model names. Decide the
    - No human reachable (headless, or I said I am unavailable): accept all recommended defaults, log them in REPORT.md, continue without asking.
    - Assumptions carry `[HIGH|MED|LOW]` confidence; brief `tb:researcher` to upgrade LOW/MED ones that gate the design before the spec pass.
    - At approval, all later state lives in files: SPEC.md, the two diagrams, `DECISIONS.md`, GOTCHAS.md. After more than 3 revisions, write a `tb:handover` and continue in a fresh session from those files; otherwise continue in place. Execution and verification briefs reference the files, never the planning debate.
-2. Executor implements with a full brief.
+2. Executor implements with a full brief and runs the review lint script before reporting, so I review linted, autofixed code.
 3. Verifier gates run. Any failure: collect findings, spawn a FRESH executor with goal, constraints, what was tried, why it failed, what to avoid, and GOTCHAS.md. Every later executor and verifier gets GOTCHAS.md. Re-verify from the failed gate on; verifier-flow always re-runs.
 4. Cap: 3 attempts. If two attempts fail for the same reason, change strategy (spawn researcher or debug agent) instead of retrying. After 3, stop and escalate to me with all findings.
 5. The approved flowcharts and data structures are a contract. After execution, the plan-fidelity gate checks them and the recorded decisions. Any change from the approved plan must be reported to me with its objective reason and evidence, as a short before/after against the original diagram. Never let a plan change pass silently, and never present the final result without stating whether the plan held.

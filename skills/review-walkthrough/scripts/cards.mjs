@@ -74,6 +74,13 @@ function bugLines(words) {
   return (words.bugs ?? []).map((bug) => `- ${bug.label.toUpperCase()}: when ${bug.trigger}, ${bug.result}   \`${bug.at}\``);
 }
 
+function lintLines(ctx, path) {
+  if (!ctx.lint) return [];
+  const fixed = ctx.lint.fixedFiles.includes(path) ? ["- the linter fixed this file before the review; the diff shows the fixed code"] : [];
+  const left = ctx.lint.problems.filter((problem) => problem.path === path).map((problem) => `- ${problem.severity === "error" ? "problem" : "suggestion"}: ${problem.message} (${problem.rule})   \`${path}:${problem.line}\``);
+  return [...fixed, ...left];
+}
+
 function effectCell(fn, aiEffects, column, kinds) {
   const found = fn.effects.filter((effect) => kinds[effect.kind].column === column).map((effect) => {
     let text = `${kinds[effect.kind].short}: ${effect.target}`;
@@ -95,6 +102,7 @@ export function render(ctx, index, kinds) {
   const words = wordsFor(ctx, entry.path);
   const level = LEVEL_WORDS[attentionOf(ctx, entry.path)];
   const bugs = bugLines(words);
+  const lint = lintLines(ctx, entry.path);
 
   const functionLines = [];
   if (facts.language === "document") {
@@ -138,6 +146,7 @@ export function render(ctx, index, kinds) {
     "**What changed here**", "", words.changed ?? "(no words written yet)", "",
     `**Why it is ranked ${level}**   (found by script, not by AI)`, "", ...reasonLines(facts, words), "",
     ...(bugs.length ? ["**Possible bugs**", "", ...bugs, ""] : []),
+    ...(ctx.lint ? ["**Linter**", "", ...(lint.length ? lint : ["Nothing left to fix in this file."]), ""] : []),
     ...functionLines, "",
     "**Not checked automatically**", "", ...uncheckedLines, "",
     "**What to check**", "", ...(checks.length ? checks : ["none"]), "",
@@ -221,7 +230,7 @@ function show(ctx, index, kinds) {
 
   const facts = factsFor(ctx, ctx.state.files[index].path);
   const words = wordsFor(ctx, facts.path);
-  const short = [whereLine(ctx), "", fileLine(ctx, index), "", `ATTENTION: ${LEVEL_WORDS[attentionOf(ctx, facts.path)]}`, ...reasonLines(facts, words), ...bugLines(words), "", words.purpose ?? "", "", words.changed ?? "", "", COMMAND_LINE];
+  const short = [whereLine(ctx), "", fileLine(ctx, index), "", `ATTENTION: ${LEVEL_WORDS[attentionOf(ctx, facts.path)]}`, ...reasonLines(facts, words), ...bugLines(words), ...lintLines(ctx, facts.path), "", words.purpose ?? "", "", words.changed ?? "", "", COMMAND_LINE];
   return `${takeNotice(ctx)}${short.join("\n")}\n\nThe full card and the diff are in the panes on the right.`;
 }
 
@@ -371,6 +380,7 @@ function run(command, ctx, kinds) {
     const look = ctx.state.files.map((file, i) => ({ file, i })).filter(({ file }) => attentionOf(ctx, file.path) === "look-closely").map(({ i }) => i + 1);
     const opening = [
       `${ctx.state.files.length} files. ${look.length} need a close look${look.length ? `: ${look.join(", ")}` : ""}.`,
+      ...(ctx.lint ? [ctx.lint.line, ...ctx.lint.notes] : []),
       `Test files changed too: ${ctx.facts.skipped.tests.length}. They are not shown; each card says when its test changed.`,
       openFlow(ctx),
       "",
@@ -517,6 +527,8 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const facts = readJson(join(dir, "facts.json"));
   const words = readJson(join(dir, "walkthrough.json"));
   const flow = flowFile ? readJson(flowFile) : null;
+  const lintFile = join(dir, "lint.json");
+  const lint = existsSync(lintFile) ? readJson(lintFile) : null;
 
   if (command === "check") {
     const problems = checkWords(facts, words, flow);
@@ -537,7 +549,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       panes: {},
       notice: "",
     };
-    const ctx = { dir, facts, words, flow, flowFile, state };
+    const ctx = { dir, facts, words, flow, flowFile, lint, state };
     const output = run(command, ctx, loadSignals(facts.repo).kinds);
     writeFileSync(stateFile, JSON.stringify(ctx.state, null, 2) + "\n");
     process.stdout.write(output + "\n");

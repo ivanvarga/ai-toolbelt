@@ -21,6 +21,7 @@ ATTENTION: <LOOK CLOSELY | NORMAL | SKIM>
 What this file is for / What changed here
 Why it is ranked <level> (found by script, not by AI): each rule with path:line
 Possible bugs (only when there are any): CONFIRMED or SUSPECTED, NOT CHECKED: when <trigger>, <result>  file:line
+Linter: whether it fixed this file, then each problem or suggestion left, with file:line
 Functions touched: Function | State | What it does now | Database | Outside calls | Other effects | Used by
   (NEW / GONE marks; "none found" is a statement; documents list changed sections instead)
 Not checked automatically: calls the script could not classify, with any AI reading

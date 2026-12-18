@@ -4,24 +4,32 @@ For the helper that gets the `walkthrough` gate. You write words only; the scrip
 
 ## Steps
 
-1. Find the facts:
+1. Lint and autofix the changed files, so the review shows fixed code:
 
    ```bash
-   node <scripts>/facts.mjs --repo <worktree> --base <base> --head <branch> --out <dir>/facts.json
+   node <scripts>/lint.mjs --repo <worktree> --base <base> --out <dir>/lint.json
    ```
 
-   Nobody edits `facts.json`. With `--base` it sees committed changes between `<base>` and `<head>`. When the brief gives no base, leave out `--base` and `--head`: it reviews the uncommitted work if there is any (staged, unstaged and new files git does not ignore), otherwise the branch against its base branch. Re-run it the same way after a change request.
+   It uses the project's own linter and rules when the project has them, otherwise the standard rules (installed once outside any repo). It only touches the changed files, leaves test files to the project's own rules, and never blocks: a missing tool is one line in its output. The fixes stay uncommitted. Put its first line in your hand-back.
 
-2. Write `<dir>/walkthrough.json` (shape below). The order of `files` is the story order: how the change reads top-down.
-3. Write `<dir>/flow.json`: ONE `tb:mermaid-render` flowchart of the whole change. Never split it; group steps in subgraphs; show every branch. Each node lists what it stands for in `symbols`: `"<path>#<function id>"` or `"<path>"`. Then run:
+2. Find the facts:
+
+   ```bash
+   node <scripts>/facts.mjs --repo <worktree> --base <base> --out <dir>/facts.json
+   ```
+
+   Nobody edits `facts.json`. With `--base` and no `--head` it sees the changes between `<base>` and the worktree, uncommitted ones included, so the linter's fixes show. Add `--head <ref>` only to review a ref that is not checked out in the worktree (uncommitted work is then left out). When the brief gives no base, leave out `--base` in both commands: they review the uncommitted work if there is any (staged, unstaged and new files git does not ignore), otherwise the branch against its base branch. Re-run both the same way after a change request.
+
+3. Write `<dir>/walkthrough.json` (shape below). The order of `files` is the story order: how the change reads top-down.
+4. Write `<dir>/flow.json`: ONE `tb:mermaid-render` flowchart of the whole change. Never split it; group steps in subgraphs; show every branch. Each node lists what it stands for in `symbols`: `"<path>#<function id>"` or `"<path>"`. Then run:
 
    ```bash
    node <scripts>/facts.mjs --annotate-flow <dir>/flow.json --facts <dir>/facts.json --out <dir>/flow.annotated.json
    ```
 
    Fix `flow.json` until it exits 0. It fails when a function with a LOOK CLOSELY effect is not named by any step. The script adds the badges (`[DB write]`, `[calls out]`, `[sends]`, ...) and the thick borders; you decide the grouping and the wording only.
-4. Write `<dir>/data.json` only when a data structure changed (a `tb:mermaid-render` class or ER model).
-5. Run `node <scripts>/cards.mjs check --dir <dir>` and fix the words until it passes.
+5. Write `<dir>/data.json` only when a data structure changed (a `tb:mermaid-render` class or ER model).
+6. Run `node <scripts>/cards.mjs check --dir <dir>` and fix the words until it passes.
 
 ## walkthrough.json
 

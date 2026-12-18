@@ -230,6 +230,26 @@ if (command === 'diff' || command === 'markdown') {
     assert.match(review(bugDir, 'list'), /1\. LOOK CLOSELY/);
   });
 
+  await t.test('the linter line opens the review and its leftovers show on the file card', () => {
+    const lintDir = mkdtempSync(path.join(tmpdir(), 'review-lint-'));
+    const first = facts.files[0].path;
+    writeFileSync(path.join(lintDir, 'facts.json'), JSON.stringify(facts));
+    writeFileSync(path.join(lintDir, 'walkthrough.json'), JSON.stringify(words(facts)));
+    writeFileSync(path.join(lintDir, 'lint.json'), JSON.stringify({
+      line: 'Linter (standard ESLint rules): fixed 3 things in 2 files; 1 left.',
+      notes: ['Python: ruff is not installed; skipped.'],
+      fixedFiles: [first],
+      problems: [{ path: first, line: 4, rule: 'no-unused-vars', message: "'x' is never used.", severity: 'error' }],
+    }));
+
+    const out = review(lintDir, 'open');
+    assert.match(out, /Linter \(standard ESLint rules\): fixed 3 things in 2 files; 1 left\.\nPython: ruff is not installed; skipped\./);
+    assert.match(out, /the linter fixed this file before the review/);
+    assert.match(out, new RegExp(`- problem: 'x' is never used\\. \\(no-unused-vars\\)   \`${first}:4\``));
+    assert.match(readFileSync(path.join(lintDir, 'review.md'), 'utf8'), /\*\*Linter\*\*/);
+    assert.match(review(lintDir, 'next'), /\*\*Linter\*\*\n\nNothing left to fix in this file\./);
+  });
+
   await t.test('no bugs adds no bug lines', () => {
     assert.doesNotMatch(review(dir, 'where'), /Possible bugs|CONFIRMED|SUSPECTED/);
   });

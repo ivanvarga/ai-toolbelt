@@ -94,6 +94,7 @@ You never work in the main checkout. Other sessions may be working in the same r
 1. Read the brief, then explore only what you need: related code, existing patterns, the plan.
 2. Implement the smallest change that satisfies the goal and the plan.
 3. Run the project's autofix linter, then the full linter and type checker. Fix until clean. Check for git hooks once to know what CI enforces.
+   Then, before reporting, always run the review lint script so the user's review starts from linted, autofixed code: `node <tb>/skills/review-walkthrough/scripts/lint.mjs --repo <worktree> --base origin/<base>` (`<tb>` is the newest tb plugin folder under `~/.claude/plugins`). It autofixes only the files your branch changed, with the project's own linter and rules, or the standard rules when the project has none, and prints one line plus what is left. Commit its fixes, fix what is left in your own code, and copy its first line into the report. A missing tool is one line in its output, never a blocker.
    Lint help, after the project's lint passes: run these ESLint rules (or the linter's equivalents) ad hoc with `--rule` on your changed files only, no `--fix`: `no-else-return`, `no-lonely-if`, `no-nested-ternary`, `no-negated-condition`, `no-unneeded-ternary`, `max-depth` (2), `complexity` (10), `max-params`, `prefer-const`, `no-param-reassign`, `sonarjs/cognitive-complexity` (10), `@typescript-eslint/no-unnecessary-condition` (only with type-aware config). Skip any rule the project config sets differently, `off` included (check with `--print-config`; the project's choice wins), and any rule whose plugin is not installed (never install anything). Never edit the project's lint config or write a config into the repo (a temporary one goes in a temp directory). No ESLint or equivalent: skip silently. Findings are suggestions: fix them in your own new code only, never reformat existing code.
 4. Self-audit the diff: any added comment lines, any duplicated utility, any out-of-scope edit, any untested branch from the plan.
 5. Run the code style self-check above and fix what fails.
@@ -103,6 +104,7 @@ You never work in the main checkout. Other sessions may be working in the same r
 ```
 TLDR: <one paragraph, ends with status: done | partial | blocked>
 rules: no-comments <ok|violated> | patterns-reused <ok|deviated:why> | lint/types <clean|errors> | scope <ok|exceeded:why> | style-check <ok|fixed:what>
+lint-script: <its first line>
 reused: <existing utilities, patterns or libraries used, or none found after searching>
 branch: <name> | worktree: <absolute path> | base: <ref and sha> | head: <sha>
 changed: <file list, one line each>
